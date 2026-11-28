@@ -1,15 +1,29 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { theme } from './theme.js';
-import Home from './components/Home.jsx';
-import Equity from './components/Equity.jsx';
-import Commodities from './components/Commodities.jsx';
-import Currency from './components/Currency.jsx';
-import MarketAnalysis from './components/MarketAnalysis.jsx';
-import Benchmarks from './components/Benchmarks.jsx';
-import Indices from './components/Indices.jsx';
-import InternationalMarkets from './components/InternationalMarkets.jsx';
-import Scraper from './components/Scraper.jsx';
 import KiteStatus from './components/KiteStatus.jsx';
+
+// P8-B (roadmap 8.4): every top-level tab is code-split with React.lazy so
+// the entry chunk carries only the shell (login/topbar/theme) and each page's
+// code downloads on first visit. KiteStatus stays eager — it is tiny and
+// lives in the always-visible topbar.
+const Home = lazy(() => import('./components/Home.jsx'));
+const Equity = lazy(() => import('./components/Equity.jsx'));
+const Commodities = lazy(() => import('./components/Commodities.jsx'));
+const Currency = lazy(() => import('./components/Currency.jsx'));
+const MarketAnalysis = lazy(() => import('./components/MarketAnalysis.jsx'));
+const Benchmarks = lazy(() => import('./components/Benchmarks.jsx'));
+const Indices = lazy(() => import('./components/Indices.jsx'));
+const InternationalMarkets = lazy(() => import('./components/InternationalMarkets.jsx'));
+const Scraper = lazy(() => import('./components/Scraper.jsx'));
+
+// Themed fallback shown while a lazily loaded tab chunk downloads.
+function TabFallback() {
+  return (
+    <div className={`${theme.card} flex items-center justify-center h-48`}>
+      <span className={`${theme.goldText} text-sm animate-pulse`}>Loading…</span>
+    </div>
+  );
+}
 
 export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -22,15 +36,17 @@ export default function App() {
       <UpdateBanner />
       <Topbar activePage={activePage} setActivePage={setActivePage} />
       <main className="p-6">
-        {activePage === 'Home' && <Home />}
-        {activePage === 'Equity' && <Equity />}
-        {activePage === 'Commodities' && <Commodities />}
-        {activePage === 'Currency' && <Currency />}
-        {activePage === 'Market Analysis' && <MarketAnalysis />}
-        {activePage === 'Benchmarks' && <Benchmarks />}
-        {activePage === 'Indices' && <Indices />}
-        {activePage === 'International Markets' && <InternationalMarkets />}
-        {activePage === 'Scraper' && <Scraper />}
+        <Suspense fallback={<TabFallback />}>
+          {activePage === 'Home' && <Home />}
+          {activePage === 'Equity' && <Equity />}
+          {activePage === 'Commodities' && <Commodities />}
+          {activePage === 'Currency' && <Currency />}
+          {activePage === 'Market Analysis' && <MarketAnalysis />}
+          {activePage === 'Benchmarks' && <Benchmarks />}
+          {activePage === 'Indices' && <Indices />}
+          {activePage === 'International Markets' && <InternationalMarkets />}
+          {activePage === 'Scraper' && <Scraper />}
+        </Suspense>
       </main>
     </div>
   );

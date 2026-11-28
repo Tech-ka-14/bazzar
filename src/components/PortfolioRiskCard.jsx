@@ -22,7 +22,10 @@ const MIN_ROWS = 2;
 
 const inputClass = 'bg-gray-800 p-2 rounded border border-gray-700 text-white text-sm w-full';
 
-export default function PortfolioRiskCard({ className = '' }) {
+// Memoized (P8-B): the only prop is the `className` string, so Home
+// re-renders (60s quote poll, add-stock form keystrokes) no longer re-render
+// this card while its own inputs are untouched.
+function PortfolioRiskCard({ className = '' }) {
   const [rows, setRows] = useState(() => emptyRows());
   const [confidence, setConfidence] = useState(0.99);
   const [result, setResult] = useState(null);
@@ -238,3 +241,5 @@ function FailureMessage({ failure }) {
     </p>
   );
 }
+
+export default React.memo(PortfolioRiskCard);

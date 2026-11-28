@@ -28,7 +28,10 @@ const ZONE_CLASSES = {
 
 const selectClass = 'bg-gray-800 border border-gray-600 text-white p-1 rounded text-sm';
 
-export default function RiskPanel({ symbol }) {
+// Memoized (P8-B): the only prop is the primitive `symbol` string, so Equity
+// re-renders (sub-tab switches, watchlist edits) no longer re-render the
+// whole analytics panel while the selected symbol is unchanged.
+function RiskPanel({ symbol }) {
   const [method, setMethod] = useState('historical');
   const [confidence, setConfidence] = useState(0.99);
   const [model, setModel] = useState('ewma');
@@ -250,3 +253,5 @@ function BlockError({ state }) {
   }
   return <p className="text-gray-500 text-sm">Risk analytics unavailable — {state.detail}</p>;
 }
+
+export default React.memo(RiskPanel);
