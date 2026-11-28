@@ -41,6 +41,36 @@ versioning: [SemVer](https://semver.org/).
   (one `quote(*keys)` call); the OpenAlgo REST API is per-symbol by design,
   so no batching was possible there.
 
+### Added (P8-B — frontend optimization, roadmap 8.4; measure-first)
+- **8.4 bundle baseline + code-split tabs:** baseline captured in
+  `docs/PERF.md` (single 194.59 kB / 59.02 kB gzip JS chunk). Every
+  top-level tab in `App.jsx` is now `React.lazy` behind one `<Suspense>`
+  boundary with a themed black/gold "Loading…" fallback (`KiteStatus` stays
+  eager in the topbar). The build emits one chunk per tab plus shared
+  chunks; the entry chunk shrank to 151.68 kB / 49.27 kB gzip
+  (-22.1% raw / -16.5% gzip).
+- **Virtualized Indices table:** `@tanstack/react-virtual` renders only the
+  visible window (overscan 10) once the visible row count reaches
+  `VIRTUALIZE_THRESHOLD = 30` (fixed-height rows; `aria-hidden` spacer rows
+  keep real table semantics; sticky header in a `max-h-[70vh]` scroll
+  container). Below the threshold the table renders fully as before.
+  Columns, styling and row-click chart behaviour are unchanged.
+- **Memoized chart/risk cards:** `React.memo` on `ChartImage`, `RiskPanel`,
+  `PortfolioRiskCard` and Indices table rows (primitive props / stable
+  `useCallback` handlers), so the 60 s Home quote poll, Equity sub-tab
+  switches and Indices filter keystrokes no longer re-render untouched
+  chart/risk cards.
+- **Frontend tests:** new vitest coverage for the virtualized table (window
+  rendering + scroll updates in jsdom with mocked element sizes) and the
+  lazy tab shell (login → Home through Suspense, tab switch to Indices).
+  37 vitest tests total (was 32).
+- Honest limitation (in `docs/PERF.md`): scroll fps / cold-start timings
+  cannot be measured in the headless build environment; manual verification
+  steps are documented there.
+
+### Changed
+- Version bumped to **1.10.0** (`package.json`, `pyproject.toml`).
+
 ## [1.9.0] - 2026-10-12
 
 ### Added (P7 — quant standardization + analytics endpoints, roadmap 7.1–7.3)
