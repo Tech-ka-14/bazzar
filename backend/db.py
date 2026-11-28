@@ -48,12 +48,32 @@ def get_db_path() -> Path:
     return get_data_dir() / Path(config["database"]["path"]).name
 
 
+def duckdb_threads() -> int:
+    """Worker threads configured on every new DuckDB connection (P8-A).
+
+    Bounded default ``min(4, cpu_count)``: the API server uses a
+    connection-per-request pattern, so letting every connection spawn
+    cpu_count workers oversubscribes the host under concurrent requests.
+    Measured neutral-to-positive on the P8-A benchmark (docs/PERF.md).
+    Override with the ``BAZZAR_DUCKDB_THREADS`` environment variable.
+    """
+    env = os.environ.get("BAZZAR_DUCKDB_THREADS")
+    if env:
+        try:
+            return max(1, int(env))
+        except ValueError:
+            pass  # fall through to the bounded default
+    return max(1, min(4, os.cpu_count() or 1))
+
+
 def get_connection(read_only: bool = False) -> duckdb.DuckDBPyConnection:
     """Open a DuckDB connection to the configured database file."""
     db_path = get_db_path()
     if not read_only:
         db_path.parent.mkdir(parents=True, exist_ok=True)
-    return duckdb.connect(str(db_path), read_only=read_only)
+    return duckdb.connect(
+        str(db_path), read_only=read_only, config={"threads": str(duckdb_threads())}
+    )
 
 
 def _create_table_sql(name: str, spec: dict[str, Any]) -> str:
