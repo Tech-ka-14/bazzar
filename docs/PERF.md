@@ -151,3 +151,101 @@ A full 10-year backfill is 2 calls/symbol (Kite's 2000-day cap):
   the win would be seconds; not worth diverging its checkpoint logic.
 - No change to checkpoint semantics, idempotent upsert keys, or reject
   quarantine — only transport and ordering.
+
+---
+
+# Frontend performance (P8-B, roadmap 8.4; measure-first)
+
+Same discipline as P8-A: bundle evidence captured with `npm run build`
+(vite 5.4.21) **before** any frontend change, then after. Build machine is
+the same 2 vCPU Linux box; bundle sizes are deterministic content hashes, so
+the before/after numbers are exactly reproducible from the two heads.
+
+## Bundle baseline (before P8-B, v1.9.0 head)
+
+| asset | size | gzip |
+|---|---|---|
+| `dist/index.html` | 0.64 kB | 0.38 kB |
+| `dist/assets/index-*.css` | 14.91 kB | 3.45 kB |
+| `dist/assets/index-*.js` (**only** JS chunk) | **194.59 kB** | **59.02 kB** |
+
+Every tab, every chart card and all of the renderer logic shipped in one
+eager chunk: first paint of the login screen paid for the Scraper,
+Benchmarks, Indices, etc. code as well.
+
+## After P8-B (lazy per-tab chunks + virtualized Indices)
+
+| asset | size | gzip | note |
+|---|---|---|---|
+| `dist/index.html` | 0.64 kB | 0.38 kB | unchanged |
+| `dist/assets/index-*.css` | 15.25 kB | 3.55 kB | +0.34 kB (sticky header + fallback styles) |
+| **entry `index-*.js`** | **151.68 kB** | **49.27 kB** | **-22.1% raw / -16.5% gzip** vs baseline |
+| `Indices-*.js` | 41.62 kB | 12.68 kB | incl. `@tanstack/react-virtual` (only consumer) |
+| `Scraper-*.js` | 9.31 kB | 2.70 kB | tab chunk |
+| `Home-*.js` | 8.81 kB | 3.22 kB | tab chunk |
+| `Equity-*.js` | 8.49 kB | 2.64 kB | tab chunk |
+| `MarketAnalysis-*.js` | 3.89 kB | 1.26 kB | tab chunk |
+| `Benchmarks-*.js` | 3.80 kB | 1.47 kB | tab chunk |
+| `SearchInput-*.js` | 2.47 kB | 1.19 kB | shared chunk (Home/Equity/Indices) |
+| `Currency-*.js` | 2.37 kB | 1.00 kB | tab chunk |
+| `Commodities-*.js` | 1.80 kB | 1.05 kB | tab chunk |
+| `ChartImage-*.js` | 1.08 kB | 0.54 kB | shared chunk (chart cards) |
+| `riskUtils-*.js` | 0.69 kB | 0.40 kB | shared chunk (Equity/Home) |
+| `InternationalMarkets-*.js` | 0.44 kB | 0.31 kB | tab chunk |
+
+Vite/Rollup emitted the per-tab and shared chunks automatically once the tab
+components moved behind `React.lazy` in `App.jsx`; no manual
+`manualChunks` tuning was needed. All nine tabs are lazy, including Home —
+the entry chunk therefore carries only the shell (login, topbar, theme,
+`api.js`, React/ReactDOM) and the first tab's chunk downloads in parallel
+with the first API calls; on localhost/Electron `file://` this is sub-frame.
+The Suspense fallback is a themed ("Loading…", black/gold) card.
+
+## What changed (renderer)
+
+1. **Code-split per tab:** every top-level tab component in `App.jsx` is
+   `React.lazy(() => import(...))` behind one `<Suspense>` boundary.
+   `KiteStatus` stays eager (tiny, always visible in the topbar).
+2. **Virtualized Indices table:** the Indices tab renders the full index
+   universe (300+ rows). With `@tanstack/react-virtual` the table body now
+   mounts only the visible window (overscan 10) once the visible row count
+   reaches `VIRTUALIZE_THRESHOLD = 30`; below that the plain full render is
+   kept (simpler, and cheap). Rows are fixed-height single-line cells, so a
+   constant `estimateSize` (37 px) is exact — no `measureElement`, no
+   dynamic-height complexity, no expanders exist in this view. Off-screen
+   space is represented by two `aria-hidden` spacer rows (top/bottom), which
+   keeps real `<table>/<thead>/<tbody>` semantics, all eight columns, the
+   sort styling and the black/gold row classes unchanged; the header becomes
+   `sticky` inside the now bounded (`max-h-[70vh]`) scroll container. DOM
+   node count for 300 rows drops from ~300 `<tr>` to ~30.
+3. **Memoized chart/risk cards:** `React.memo` on `ChartImage` (all call
+   sites pass primitive `src`/`alt`/`className`), `RiskPanel` (primitive
+   `symbol`) and `PortfolioRiskCard` (primitive `className`), plus a memoized
+   `IndexRow` with a stable `useCallback` select handler. Targets were
+   chosen by re-render cause, not blanket wrapping: parent re-renders come
+   from the 60 s Home quote poll, KiteStatus's 30 s poll (topbar-local, so
+   pages don't re-render from it), Equity sub-tab/watchlist edits and
+   Indices filter keystrokes — memoized chart cards now skip all of these
+   when their props are unchanged (the blob fetch effect is keyed on `src`,
+   so no refetch either way). `KiteStatus`, `SearchInput` and the page
+   components themselves were deliberately not memoized (their props change
+   by design or they are the re-render source).
+
+## What could NOT be measured here (manual verification needed)
+
+This environment is headless: **no GPU, no display server, no Electron
+window**. Scroll fps for the virtualized table, tab-switch latency and cold
+start-to-first-paint therefore cannot be measured honestly here and no such
+numbers are claimed above (bundle sizes, chunk counts and DOM node counts
+*are* measured). Manual verification steps on a real machine:
+
+1. `npm run dist:win:dir` (or `npm run dev` + backend sidecar), open the app.
+2. Indices tab with the full universe: scroll rapidly — the table should
+   stay at 60 fps with ~30 rows in the DOM (DevTools → Elements: count
+   `tbody tr`; Performance: record a scroll).
+3. DevTools → Network (or Performance): first load requests only
+   `index-*.js` (+ Home chunk); switching to each tab fetches exactly one
+   new chunk once, then instant afterwards.
+4. React DevTools Profiler: type in the Indices filter and confirm memoized
+   `ChartImage` rows don't re-render; poll the Home page and confirm
+   `PortfolioRiskCard` is skipped while untouched.

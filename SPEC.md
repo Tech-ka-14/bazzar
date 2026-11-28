@@ -244,7 +244,21 @@ canonical mount):
   plus the macro indicator section grouped by category from `/api/macro`.
 - `Indices.jsx` (new tab) — searchable/sortable table of the full index
   universe with O/H/L/C + year low/high; selecting a row shows its backend
-  PNG chart.
+  PNG chart. P8-B: the table body is virtualized with
+  `@tanstack/react-virtual` once the visible row count reaches
+  `VIRTUALIZE_THRESHOLD = 30` (fixed-height rows, overscan 10, `aria-hidden`
+  spacer rows preserve real table semantics, sticky header inside a
+  `max-h-[70vh]` scroll container); below the threshold all rows render
+  directly.
+- Frontend optimization (P8-B, roadmap 8.4; measurements in
+  `docs/PERF.md`): every top-level tab in `App.jsx` is code-split with
+  `React.lazy` behind a single `<Suspense>` boundary with a themed
+  black/gold "Loading…" fallback (`KiteStatus` stays eager in the topbar);
+  the build emits one JS chunk per tab plus shared chunks and the entry
+  chunk no longer carries page code. `ChartImage`, `RiskPanel`,
+  `PortfolioRiskCard` and the Indices table rows are `React.memo`-wrapped
+  (all props are primitives / stable `useCallback` handlers) so polling and
+  filter-typing re-renders skip untouched chart/risk cards.
 - `MarketAnalysis.jsx` — benchmark charts removed (moved to Benchmarks); keeps
   USDINR (backend series), IndexContribution, AppInfoCard; mock data removed.
 - `Commodities.jsx` / `Currency.jsx` — no Math.random placeholders; values
