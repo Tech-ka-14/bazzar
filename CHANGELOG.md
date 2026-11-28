@@ -3,6 +3,19 @@
 All notable changes to Bazzar Terminal. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versioning: [SemVer](https://semver.org/).
 
+## [1.11.0] - 2026-10-12
+
+### Added (P9 — scalability path, roadmap 9.1; documentation only, no code changes)
+- New `docs/SCALING.md` records the four migration levers in trigger order:
+  DuckDB → Postgres/TimescaleDB (via the `db.py:get_connection()` seam, with
+  an honest dialect-audit list), APScheduler → arq/Dramatiq (jobs are already
+  independent, checkpointed CLI modules), sidecar → standalone home-server
+  service (the P5 `/api/v1` contract + bearer auth + `VITE_API_BASE` already
+  support it; bind-host/TLS/token changes documented), and multi-user
+  (provider Protocol + keyring namespacing + per-user data dirs).
+- Non-goals stated explicitly: no horizontal scale for personal use; the
+  `/api/v1` contract is the fixed compatibility boundary.
+
 ## [1.10.0] - 2026-10-12
 
 ### Added (P8-A — backend optimization, roadmap 8.1–8.3; measure-first)
@@ -462,6 +475,6 @@ versioning: [SemVer](https://semver.org/).
 - `tests/` — compile gate for every module in `quant/` and `backend/`,
   backend import smoke test.
 - `Makefile` with `make check` / `make setup` / `make dev` entry points.
-- `ARCHITECTURE.md`, this changelog, and `archive/README.md`.
+ `ARCHITECTURE.md`, this changelog, and `archive/README.md`.
 
 [1.3.0]: https://github.com/Tech-ka-14/bazzar/compare/v1.2.0...v1.3.0
