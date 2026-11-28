@@ -475,6 +475,6 @@ versioning: [SemVer](https://semver.org/).
 - `tests/` — compile gate for every module in `quant/` and `backend/`,
   backend import smoke test.
 - `Makefile` with `make check` / `make setup` / `make dev` entry points.
- `ARCHITECTURE.md`, this changelog, and `archive/README.md`.
+- `ARCHITECTURE.md`, this changelog, and `archive/README.md`.
 
 [1.3.0]: https://github.com/Tech-ka-14/bazzar/compare/v1.2.0...v1.3.0
