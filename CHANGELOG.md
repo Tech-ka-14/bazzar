@@ -3,6 +3,44 @@
 All notable changes to Bazzar Terminal. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versioning: [SemVer](https://semver.org/).
 
+## [1.10.0] - 2026-10-12
+
+### Added (P8-A — backend optimization, roadmap 8.1–8.3; measure-first)
+- **8.1 Baseline benchmarks:** `scripts/bench_backend.py` seeds a
+  deterministic synthetic DuckDB (~500 symbols × 1500 days) and measures
+  single-symbol range reads, the latest-per-symbol scan, validated upsert
+  throughput through the real write path, and parquet export time/size.
+  Timing stays out of the pytest suite; before/after numbers are recorded
+  in `docs/PERF.md`.
+- **8.2 DuckDB tuning:**
+  - Every `backend.db.get_connection()` now opens with a bounded thread
+    count (`BAZZAR_DUCKDB_THREADS`, default `min(4, os.cpu_count())`) so the
+    server's connection-per-request pattern cannot oversubscribe the host.
+  - Validated upsert batches are written sorted by (symbol, exchange, date)
+    for zone-map locality, and the write transport changed from row-at-a-time
+    `executemany` to one set-based `INSERT ... SELECT ... ON CONFLICT` per
+    batch over a pandas DataFrame — measured ~200x faster per batch with
+    unchanged idempotent semantics (same PK, same ON CONFLICT update).
+  - New `backend/history_export.py` (`python -m backend.history_export`):
+    exports `daily_ohlcv` rows older than 5 years to hive-partitioned parquet
+    under `<data>/parquet/daily_ohlcv/year=YYYY/` and creates the
+    `daily_ohlcv_history` view over them. The table remains authoritative —
+    no rows are deleted (future retention option documented in docs/PERF.md).
+  - Trading-calendar validation now batch-loads the calendar slice for a
+    bar batch in one query instead of one SQL round-trip per bar.
+  - No explicit secondary index added: the primary-key ART index plus
+    DuckDB's automatic zone maps already serve the measured read shapes in
+    ~1 ms; rationale in docs/PERF.md.
+- **8.3 Fetcher throughput:** `fetch_daily` runs a bounded (depth 4)
+  producer/consumer prefetch — one daemon thread does the rate-limited
+  network fetch of upcoming symbols while the main thread validates and
+  upserts. Checkpoints still advance in strict symbol order over the
+  contiguous completed prefix; per-symbol failure semantics (skip + advance
+  + partial run) and auth-abort are unchanged; DuckDB is only ever written
+  from the main thread. Quote-call audit: Kite quotes are already batched
+  (one `quote(*keys)` call); the OpenAlgo REST API is per-symbol by design,
+  so no batching was possible there.
+
 ## [1.9.0] - 2026-10-12
 
 ### Added (P7 — quant standardization + analytics endpoints, roadmap 7.1–7.3)

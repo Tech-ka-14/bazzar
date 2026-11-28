@@ -93,9 +93,22 @@ interfaces exactly.
   (instrument_token/lot_size/tick_size; index segment → `*_INDEX` exchanges;
   vanished listings deactivated, never deleted).
 - `fetch_daily.py` — alphabetical daily OHLCV pull with checkpoint resume;
-  `--provider` flag (P3), per-symbol failures → partial run.
+  `--provider` flag (P3), per-symbol failures → partial run. P8-A: a bounded
+  producer/consumer prefetch overlaps the next symbol's network fetch with
+  the current symbol's validation+upsert; checkpoints still advance in
+  strict symbol order over the contiguous completed prefix, auth failure
+  aborts, single DuckDB writer (main thread).
 - `fetch_indices.py` — daily OHLC + 52-week high/low for every index in
   `index_master`; same `--provider` semantics.
+- `history_export.py` — P8-A derived export: `daily_ohlcv` rows older than
+  5 years are written to hive-partitioned parquet
+  (`<data>/parquet/daily_ohlcv/year=YYYY/`) and exposed as the
+  `daily_ohlcv_history` view; the table stays authoritative (no deletion).
+- Write-path convention (P8-A): validated upsert batches are written sorted
+  by primary key ((symbol, exchange, date)) via one set-based
+  `INSERT ... SELECT ... ON CONFLICT` per batch; every DuckDB connection is
+  opened with a bounded thread count (`BAZZAR_DUCKDB_THREADS`, default
+  `min(4, cpu_count)`).
 - `macro.py` — macro indicator registry loader + observation import helpers.
 - `reconcile.py` — data-quality checks (P4-C): kite-vs-bhavcopy close
   reconciliation, macro/benchmark freshness vs configured cadence; results
@@ -252,7 +265,7 @@ canonical mount):
   envelope so the UI renders explicit states.
 - `Equity.jsx` stock deep dive — selecting a watchlist row (click) or any
   symbol via `SearchInput` opens the deep dive: backend PNG chart
-  (`ChartImage`) plus `src/components/RiskPanel.jsx` (VaR/ES with
+  (`ChartImage.jsx`) plus `src/components/RiskPanel.jsx` (VaR/ES with
   method selector historical/parametric/montecarlo and confidence 95%/99%,
   EWMA/GARCH volatility current + annualized, and the VaR backtest summary
   with exceptions vs expected, Kupiec decision and a green/amber/red Basel
