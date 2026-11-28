@@ -146,4 +146,6 @@ every number — no fabricated placeholders.
 v2.0 execution follows `BAZZAR_ROADMAP.md` (P0 repo hygiene + P1 tooling in
 1.3.0; P2 data-layer hardening in 1.4.0; P3 Kite Connect in 1.5.0 — live
 quotes via KiteTicker (3.5) deliberately deferred; P4 gov-data ingestion in
-1.6.0; P5 API hardening in 1.7.0).
+1.6.0; P5 API hardening in 1.7.0; P6 security pass in 1.8.0; P7 quant engine
+integration in 1.9.0; P8 optimization in 1.10.0 — see docs/PERF.md; P9
+scalability path in 1.11.0 — see docs/SCALING.md).
