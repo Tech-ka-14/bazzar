@@ -265,7 +265,7 @@ canonical mount):
   envelope so the UI renders explicit states.
 - `Equity.jsx` stock deep dive — selecting a watchlist row (click) or any
   symbol via `SearchInput` opens the deep dive: backend PNG chart
-  (`ChartImage.jsx`) plus `src/components/RiskPanel.jsx` (VaR/ES with
+  (`ChartImage`) plus `src/components/RiskPanel.jsx` (VaR/ES with
   method selector historical/parametric/montecarlo and confidence 95%/99%,
   EWMA/GARCH volatility current + annualized, and the VaR backtest summary
   with exceptions vs expected, Kupiec decision and a green/amber/red Basel
