@@ -110,21 +110,26 @@ class KiteProvider:
         return isinstance(exc, _RETRYABLE) and not isinstance(exc, _AUTH_ERRORS)
 
     def _call(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
-        """Rate-limit + retry one SDK call; map auth errors, never retry them."""
-        for attempt in Retrying(
-            retry=retry_if_exception(self._is_retryable),
-            stop=stop_after_attempt(5),
-            wait=wait_exponential_jitter(initial=1, max=30),
-            reraise=True,
-        ):
-            with attempt:
-                self._bucket.acquire()
-                try:
-                    return fn(*args, **kwargs)
-                except _AUTH_ERRORS as exc:
-                    raise KiteAuthRequired(
-                        f"Kite session rejected ({exc.__class__.__name__}) — re-authenticate."
-                    ) from exc
+        """Rate-limit + retry one SDK call; map auth and exhausted retries."""
+        try:
+            for attempt in Retrying(
+                retry=retry_if_exception(self._is_retryable),
+                stop=stop_after_attempt(5),
+                wait=wait_exponential_jitter(initial=1, max=30),
+                reraise=True,
+            ):
+                with attempt:
+                    self._bucket.acquire()
+                    try:
+                        return fn(*args, **kwargs)
+                    except _AUTH_ERRORS as exc:
+                        raise KiteAuthRequired(
+                            f"Kite session rejected ({exc.__class__.__name__}) — re-authenticate."
+                        ) from exc
+        except _RETRYABLE as exc:
+            raise ProviderError(
+                f"Kite request failed after 5 attempts ({exc.__class__.__name__}): {exc}"
+            ) from exc
         raise ProviderError("unreachable: retry loop exited without result")
 
     def _resolve_token(self, symbol: str, exchange: str) -> int:
