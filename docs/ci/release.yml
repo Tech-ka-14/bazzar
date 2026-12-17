@@ -1,0 +1,106 @@
+# Bazzar Terminal — tagged Windows release automation (P11-B, roadmap 11.2).
+#
+# *** THIS FILE IS STAGED, NOT ACTIVE ***
+# Copy to .github/workflows/release.yml to activate. The update-manifest job
+# intentionally commits to main using GITHUB_TOKEN; that runner-only commit and
+# the Windows NSIS link step cannot be exercised by the staging automation.
+
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    name: Build and publish Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.release-version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Python runtime dependencies
+        run: pip install -r requirements.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Node dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Derive and validate release version
+        id: release-version
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          test "$version" != "$GITHUB_REF_NAME"
+          RELEASE_VERSION="$version" node -e "if (require('./package.json').version !== process.env.RELEASE_VERSION) process.exit(1)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # The custom NSIS script avoids wine locally. Chocolatey supplies
+      # makensis on the Windows runner; dist:win:nsis performs the Vite build,
+      # icon decode, payload staging + verification, and win-unpacked build.
+      - name: Install NSIS
+        run: choco install nsis --yes --no-progress
+      - name: Build frontend, verify payload, and compile installer
+        run: |
+          npm run dist:win:nsis
+          npm run verify:payload
+
+      - name: Upload installer to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: release/Bazzar Terminal Setup ${{ steps.release-version.outputs.version }}.exe
+
+  update-manifest:
+    name: Publish update-notification manifest on main
+    needs: installer
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: release-manifest-main
+    steps:
+      # A tag checkout is detached. Always apply the notification update to the
+      # current main branch, never to the tagged historical commit.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Configure workflow commit identity
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+      - name: Update manifest and commit it to main
+        env:
+          RELEASE_VERSION: ${{ needs.installer.outputs.version }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const file = 'electron/update-manifest.json';
+          const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+          manifest.latestVersion = process.env.RELEASE_VERSION;
+          manifest.publishedAt = new Date().toISOString();
+          manifest.message = `Bazzar Terminal ${process.env.RELEASE_VERSION} is available. Download the latest installer from GitHub Releases.`;
+          fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
+          NODE
+          git add electron/update-manifest.json
+          if git diff --cached --quiet; then
+            echo 'Manifest already current; no commit needed.'
+          else
+            git commit -m "chore(release): publish $RELEASE_VERSION update manifest"
+            git push origin HEAD:main
+          fi

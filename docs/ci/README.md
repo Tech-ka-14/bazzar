@@ -7,8 +7,9 @@ until a maintainer copies them into place (a one-time, one-minute step):
 ```bash
 cp docs/ci/security.yml .github/workflows/security.yml
 cp docs/ci/e2e.yml .github/workflows/e2e.yml
+cp docs/ci/release.yml .github/workflows/release.yml
 cp docs/ci/dependabot.yml .github/dependabot.yml   # optional, see below
-git add .github && git commit -m "ci: activate security and E2E gates"
+git add .github && git commit -m "ci: activate security, E2E, and release gates"
 ```
 
 **What already exists:** `.github/workflows/ci.yml` already runs a gitleaks
@@ -45,3 +46,35 @@ vite/vitest); skip the copy if you prefer the current config.
   project is intentionally a local full-fidelity release check; run it under
   `xvfb-run -a` on headless Linux if desired. Electron binary download is skipped
   in this web-only job.
+
+- **`release.yml`** — on a `v*` tag, a Windows runner installs Python, Node and
+  NSIS; checks that the tag matches `package.json`; runs the renderer build,
+  deterministic payload staging/verification, `win-unpacked` packaging and the
+  custom NSIS compiler; then uploads
+  `release/Bazzar Terminal Setup <version>.exe` to that tag's GitHub Release.
+  After a successful upload, a second job checks out `main`, sets
+  `electron/update-manifest.json`'s `latestVersion` and ISO `publishedAt`, and
+  commits/pushes the manifest as `github-actions[bot]`. **This commit is made by
+  the workflow on GitHub, not by the staging automation**; it cannot be tested
+  before the workflow is activated. Repository Actions must have read/write
+  contents permission and permission to push to `main` (adjust branch protection
+  or use a release bot if necessary). Tag only after the release version and
+  changelog are merged. The manifest job is serialized to avoid concurrent tag
+  builds overwriting one another; a rejected non-fast-forward push must be
+  rebased and rerun rather than force-pushed.
+
+## Local release check
+
+```bash
+npm install
+npm run build
+npm run prepare:payload   # stages build/repository and runs verify-payload.cjs
+npm run verify:payload    # optional independent re-check
+npm run dist:win:nsis     # requires makensis; Windows release runner installs it
+```
+
+The payload contains only the built renderer, Electron runtime files, backend,
+quant library, migrations/seed calendar, dependency requirements and config
+templates. It intentionally excludes tests, docs, caches, local `data/`, logs,
+credentials and archives. Python is not embedded: install Python 3.11+ and the
+staged `requirements.txt`, or set `BAZZAR_PYTHON` to the prepared interpreter.
