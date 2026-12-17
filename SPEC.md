@@ -310,12 +310,13 @@ canonical mount):
   own payload; states are loading → data → explicit empty states (422 →
   "Not enough history ({n_obs} obs, need {minimum})", 404 → "Symbol not
   synced") — never placeholder numbers.
-- `Home.jsx` portfolio risk card — a few symbol + weight-percent inputs
-  (live sum-to-100 check, matching the API's sum-to-1 weight rule), POSTs to
-  `/api/v1/analytics/portfolio/risk`, and renders VaR/ES, portfolio
-  volatility, undiversified VaR, annualized Sharpe/Sortino and the
-  per-symbol Euler component-VaR split as simple theme bars, with the
-  `asOf`/`n_obs` stamp and the same explicit empty/error states.
+- `Home.jsx` portfolio risk card — `src/components/PortfolioRiskCard.jsx`:
+  a few symbol + weight-percent inputs (live sum-to-100 check, matching the
+  API's sum-to-1 weight rule), POSTs to `/api/v1/analytics/portfolio/risk`,
+  and renders VaR/ES, portfolio volatility, undiversified VaR,
+  Sharpe/Sortino and the per-symbol Euler component-VaR split as simple
+  theme bars, with the `asOf`/`n_obs` stamp and the same explicit
+  empty/error states.
 - UI/UX: keep the existing black/gold theme (`src/theme.js`).
 
 ## Electron / config glue (main agent)
