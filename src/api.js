@@ -149,6 +149,32 @@ export async function fetchChartObjectUrl(url) {
   return URL.createObjectURL(blob);
 }
 
+// Authenticated diagnostics download (P11-A). The caller triggers the anchor
+// click and revokes the returned object URL after use.
+export async function fetchDiagnosticsObjectUrl() {
+  const path = '/api/v1/system/diagnostics';
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      headers: await authHeaders({ Accept: 'application/zip' }),
+    });
+  } catch (err) {
+    throw new Error(`diagnostics fetch failed: ${err.message}`);
+  }
+  if (!response.ok) {
+    throw new Error(`diagnostics request failed: ${response.status} ${response.statusText}`);
+  }
+  const disposition =
+    response.headers && response.headers.get
+      ? response.headers.get('Content-Disposition') || ''
+      : '';
+  const match = disposition.match(/filename="?([^";]+)"?/i);
+  return {
+    url: URL.createObjectURL(await response.blob()),
+    filename: match ? match[1] : 'bazzar-diagnostics.zip',
+  };
+}
+
 // --- P7-D analytics wrappers (roadmap 7.4) ----------------------------------
 // Thin wrappers over the /api/v1/analytics/* endpoints (SPEC "Local HTTP API
 // contract"). Payloads are returned unchanged — every number keeps its
@@ -167,7 +193,7 @@ export function getVar(symbol, method = 'historical', confidence = 0.99) {
 }
 
 // GET /api/v1/analytics/volatility?symbol&model=ewma|garch
-export function getVolatility(symbol, model = 'ewma') {
+export function getVolatility(symbol, model = 'ewma', confidence = 0.99) {
   const query = new URLSearchParams({ symbol, model });
   return apiGet(`/api/v1/analytics/volatility?${query.toString()}`);
 }

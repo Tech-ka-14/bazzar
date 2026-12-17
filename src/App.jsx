@@ -15,6 +15,7 @@ const Benchmarks = lazy(() => import('./components/Benchmarks.jsx'));
 const Indices = lazy(() => import('./components/Indices.jsx'));
 const InternationalMarkets = lazy(() => import('./components/InternationalMarkets.jsx'));
 const Scraper = lazy(() => import('./components/Scraper.jsx'));
+const System = lazy(() => import('./components/System.jsx'));
 
 // Themed fallback shown while a lazily loaded tab chunk downloads.
 function TabFallback() {
@@ -46,6 +47,7 @@ export default function App() {
           {activePage === 'Indices' && <Indices />}
           {activePage === 'International Markets' && <InternationalMarkets />}
           {activePage === 'Scraper' && <Scraper />}
+          {activePage === 'System' && <System />}
         </Suspense>
       </main>
     </div>
@@ -129,6 +131,7 @@ function Topbar({ activePage, setActivePage }) {
     'Indices',
     'International Markets',
     'Scraper',
+    'System',
   ];
   return (
     <nav className="bg-gray-900 border-b-2 border-yellow-500 p-4 flex items-center gap-6 overflow-x-auto">
