@@ -49,6 +49,7 @@ from .middleware import (
     WeakETagMiddleware,
     error_envelope,
 )
+from .scheduler import JobAlreadyRunningError, SchedulerService, UnknownJobError
 from .settings import get_settings
 
 VERSION = "1.7.0"
@@ -79,17 +80,32 @@ def _startup() -> None:
     initialize_database()
     with db() as con:
         ensure_snapshot_view(con)
-    app.state.chart_semaphore = asyncio.Semaphore(get_settings().bazzar_api_concurrency)
+    settings = get_settings()
+    app.state.chart_semaphore = asyncio.Semaphore(settings.bazzar_api_concurrency)
+    service = SchedulerService()
+    app.state.job_scheduler = service
+    if settings.scheduler_enabled:
+        service.start()
 
 
 @app.on_event("shutdown")
 def _shutdown() -> None:
-    """Graceful shutdown: DuckDB connections are per-request (opened and
-    closed inside each endpoint), so there is no long-lived handle to close;
-    log the transition so sidecar logs show a clean SIGTERM/SIGINT story."""
+    """Stop cron dispatch; per-request/per-job DuckDB handles need no cleanup."""
+    service = getattr(app.state, "job_scheduler", None)
+    if service is not None:
+        service.stop()
     from .logging_config import get_logger
 
     get_logger("backend.server").info("server shutdown complete", version=VERSION)
+
+
+def _job_scheduler() -> SchedulerService:
+    """Lazy service for API-only TestClient use; startup replaces this instance."""
+    service = getattr(app.state, "job_scheduler", None)
+    if service is None:
+        service = SchedulerService()
+        app.state.job_scheduler = service
+    return service
 
 
 def _chart_semaphore() -> asyncio.Semaphore:
@@ -739,6 +755,28 @@ def macro() -> list[dict[str, Any]]:
             }
         )
     return out
+
+
+@router.get("/jobs", response_model=list[schemas.JobInfo])
+def jobs() -> list[dict[str, Any]]:
+    """All five jobs, including last DuckDB audit and next in-memory cron run."""
+    return _job_scheduler().rows()
+
+
+@router.post(
+    "/jobs/{job_id}/run",
+    status_code=202,
+    response_model=schemas.JobTriggeredResponse,
+)
+def run_job(job_id: str) -> dict[str, str]:
+    """Trigger asynchronously; lock reservation makes duplicate POSTs a 409."""
+    try:
+        _job_scheduler().trigger(job_id)
+    except UnknownJobError as exc:
+        raise HTTPException(status_code=404, detail=f"unknown job '{job_id}'") from exc
+    except JobAlreadyRunningError as exc:
+        raise HTTPException(status_code=409, detail=f"job '{job_id}' is already running") from exc
+    return {"status": "triggered", "job_id": job_id}
 
 
 # Current versioned mount + one-release backward-compat alias (P5, roadmap

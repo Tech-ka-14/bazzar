@@ -11,6 +11,7 @@ been synced yet, numeric/date fields are ``None`` and lists are empty.
 
 from __future__ import annotations
 
+import datetime as dt
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
@@ -153,6 +154,28 @@ class HealthDataResponse(BaseModel):
 class IngestionMetaResponse(BaseModel):
     freshness: Any
     recent_runs: Any
+
+
+# --- P10-A scheduler (roadmap 10.3) ------------------------------------------
+
+
+class JobLastRun(BaseModel):
+    status: str
+    started_at: dt.datetime
+    finished_at: dt.datetime | None = None
+    detail: str | None = None
+
+
+class JobInfo(BaseModel):
+    id: str
+    name: str
+    next_run: dt.datetime | None = None
+    last_run: JobLastRun | None = None
+
+
+class JobTriggeredResponse(BaseModel):
+    status: str
+    job_id: str
 
 
 # --- P7-C analytics (roadmap 7.3) --------------------------------------------

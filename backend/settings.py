@@ -50,6 +50,11 @@ class Settings(BaseSettings):
         description="Max concurrent heavy endpoint jobs (chart rendering) so "
         "the sidecar event loop stays responsive.",
     )
+    scheduler_enabled: bool = Field(
+        default=True,
+        description="Run the five APScheduler sidecar jobs with the FastAPI "
+        "lifecycle (env SCHEDULER_ENABLED). Tests force this off.",
+    )
 
     # --- market data provider (P3: kite is primary; openalgo fallback) -----
     market_data_provider: str = Field(
