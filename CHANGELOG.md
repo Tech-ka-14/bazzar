@@ -20,6 +20,28 @@ versioning: [SemVer](https://semver.org/).
 - Eight offline backend tests and four jsdom tests cover empty/seeded status,
   ZIP contents, auth, planted-secret redaction, log setup, and the System UI.
 
+### Added (P11-B — packaging, release automation and operations)
+- Deterministic, allowlisted installer payload staging now ships the real
+  `backend/` (migrations, providers, sources and seed calendar), all 187 quant
+  Python modules, Electron runtime files, built `dist/`, requirements and config
+  templates. Tests, docs, caches, local data/logs, credentials and legacy
+  archives are excluded; `scripts/verify-payload.cjs` verifies the exact file
+  set and byte-for-byte copies on every payload preparation.
+- Staged `docs/ci/release.yml` builds the frontend and Windows unpacked app on
+  `v*` tags, compiles/uploads the NSIS installer, then updates and commits the
+  release version and ISO publication time in `electron/update-manifest.json`
+  on `main` after a successful upload.
+- Rewritten Kite Connect quickstart covers API-key/secret setup, daily Connect,
+  initial instrument/equity/index/macro sync and scheduler handoff. New
+  `docs/RUNBOOKS.md` documents data quality, auth expiry, stale macro data,
+  scheduler catch-up, backup/restore, logs and redacted diagnostics.
+
+### Changed (P11-B — release)
+- Version bumped to **2.0.0** (`package.json`, `pyproject.toml`). The release
+  workflow remains staged under `docs/ci/` until a maintainer copies it to
+  `.github/workflows/`; its Windows link and workflow-authored commit require a
+  GitHub runner.
+
 ## [1.12.0] - 2026-10-12
 
 ### Added (P10-C — E2E harness and release wrap, roadmap 10.1)

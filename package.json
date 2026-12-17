@@ -1,7 +1,7 @@
 {
   "name": "bazzar-terminal",
   "productName": "Bazzar Terminal",
-  "version": "1.12.0",
+  "version": "2.0.0",
   "description": "Bazzar Terminal - Windows desktop financial terminal built from the Bazzar repository",
   "author": "Bazzar",
   "license": "MIT",
@@ -14,7 +14,8 @@
     "preview": "vite preview",
     "start": "electron .",
     "prepare:icon": "node scripts/prepare-icon.cjs",
-    "prepare:payload": "node scripts/prepare-payload.cjs",
+    "prepare:payload": "node scripts/prepare-payload.cjs && node scripts/verify-payload.cjs",
+    "verify:payload": "node scripts/verify-payload.cjs",
     "dist": "npm run build && npm run prepare:icon && npm run prepare:payload && electron-builder",
     "dist:win": "npm run build && npm run prepare:icon && npm run prepare:payload && electron-builder --win --x64",
     "dist:win:dir": "npm run build && npm run prepare:icon && npm run prepare:payload && electron-builder --win --x64 --dir -c.win.signAndEditExecutable=false",

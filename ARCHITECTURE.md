@@ -146,7 +146,7 @@ triggers, and `SCHEDULER_ENABLED=false` disables cron without hiding history.
 | `electron/` | Main process, preload, update manifest |
 | `src/` | React renderer (components, api client, theme) |
 | `backend/` | FastAPI sidecar, DuckDB layer, fetchers, charts |
-| `quant/` | 180-module analytics library (6 domain packages) |
+| `quant/` | 187-module analytics library (6 domain packages) |
 | `archive/` | Legacy JSX drafts + Go scraper prototype (reference only) |
 | `scripts/` | Installer build helpers (icon, payload staging, NSIS) |
 | `installer/` | NSIS script + encoded icon |
@@ -161,4 +161,6 @@ quotes via KiteTicker (3.5) deliberately deferred; P4 gov-data ingestion in
 1.6.0; P5 API hardening in 1.7.0; P6 security pass in 1.8.0; P7 quant engine
 integration in 1.9.0; P8 optimization in 1.10.0 — see docs/PERF.md; P9
 scalability path in 1.11.0 — see docs/SCALING.md; P10 scheduler, offline fault
-injection and Playwright E2E harness in 1.12.0).
+injection and Playwright E2E harness in 1.12.0; P11 System observability,
+allowlisted installer payload, staged Windows release automation and operator
+runbooks in 2.0.0 — see docs/RUNBOOKS.md and docs/ci/release.yml).

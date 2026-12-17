@@ -1,6 +1,6 @@
 [project]
 name = "bazzar-terminal"
-version = "1.12.0"
+version = "2.0.0"
 description = "Bazzar Terminal — personal financial terminal: Electron + React UI, FastAPI/DuckDB data layer, quant analytics library"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -23,7 +23,7 @@ ignore = ["E501"]
 known-first-party = ["backend", "quant"]
 
 [tool.ruff.lint.per-file-ignores]
-# The 180 quant modules are legacy research scripts: noqa-cleanups happen in
+# The 187 quant modules are legacy research scripts: noqa-cleanups happen in
 # P7 when they are standardized. For now only hard errors (F) apply there.
 "quant/**" = ["E", "W", "UP", "B"]
 
