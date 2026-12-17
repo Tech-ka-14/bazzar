@@ -29,3 +29,7 @@ __pycache__/
 .ruff_cache/
 coverage/
 .venv/
+
+# Playwright E2E artifacts
+test-results/
+playwright-report/

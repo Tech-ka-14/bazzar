@@ -5,7 +5,15 @@ import reactPlugin from 'eslint-plugin-react';
 
 export default [
   {
-    ignores: ['dist/**', 'release/**', 'build/**', 'node_modules/**', 'coverage/**'],
+    ignores: [
+      'dist/**',
+      'release/**',
+      'build/**',
+      'node_modules/**',
+      'coverage/**',
+      'test-results/**',
+      'playwright-report/**',
+    ],
   },
   js.configs.recommended,
   {

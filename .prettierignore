@@ -7,3 +7,5 @@ package-lock.json
 *.md
 archive
 .github
+test-results
+playwright-report

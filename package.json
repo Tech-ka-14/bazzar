@@ -1,7 +1,7 @@
 {
   "name": "bazzar-terminal",
   "productName": "Bazzar Terminal",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "description": "Bazzar Terminal - Windows desktop financial terminal built from the Bazzar repository",
   "author": "Bazzar",
   "license": "MIT",
@@ -25,7 +25,10 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "audit": "npm audit --audit-level=high",
-    "check": "npm run lint && npm run format:check && npm run test && npm run build"
+    "check": "npm run lint && npm run format:check && npm run test && npm run build",
+    "test:e2e": "playwright test --project=web",
+    "test:e2e:electron": "npm run build && playwright test --project=electron",
+    "test:e2e:list": "playwright test --list --project=web"
   },
   "dependencies": {
     "@tanstack/react-virtual": "^3.14.28",
@@ -36,6 +39,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.13.0",
+    "@playwright/test": "1.66.0",
     "@vitejs/plugin-react": "^4.3.3",
     "autoprefixer": "^10.4.20",
     "electron": "^33.2.0",
