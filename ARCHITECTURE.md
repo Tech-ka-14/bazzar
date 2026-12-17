@@ -99,6 +99,18 @@ through the thin wrappers in `src/api.js` (`getVar`, `getVolatility`,
 insufficient-history / not-synced empty states with an `asOf` stamp on
 every number — no fabricated placeholders.
 
+## Scheduler (P10-A)
+
+`backend/scheduler.py` attaches an in-memory APScheduler `BackgroundScheduler`
+to the FastAPI lifecycle and runs five Asia/Kolkata jobs through the existing
+CLI entry points. Per-job locks prevent overlap; each worker opens/closes its
+own DuckDB connection. The append-only `scheduled_job_runs` table (migration
+0006) is the only persistence: boot compares each established job's latest
+scheduled occurrence with its cron, executes only the latest miss as
+`missed-catchup`, and skips catch-up entirely on a fresh install. There is no
+SQLAlchemyJobStore or SQLite file. `/api/v1/jobs` exposes status and manual
+triggers, and `SCHEDULER_ENABLED=false` disables cron without hiding history.
+
 ## Schema management
 
 - `backend/migrations/NNNN_*.sql` files are applied in order at startup by

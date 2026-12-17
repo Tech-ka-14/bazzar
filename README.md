@@ -231,6 +231,17 @@ the TradingView/lightweight-charts components:
   explicit insufficient-history/not-synced empty states and an `asOf` stamp
   on every number (never fabricated).
 
+### Scheduled jobs
+
+With the API sidecar running, APScheduler runs in Asia/Kolkata time: Kite auth
+check at 08:00 every day, equity/index EOD pulls at 18:30 Monday–Friday
+(skipping known NSE holidays), macro/open-data sync at 19:00 daily, DuckDB
+backup at 19:30 daily, and data-quality reconciliation at 20:00 Sunday. Runs
+are audited in DuckDB; after an outage each established job catches up only its
+latest missed occurrence, while a fresh install does not backfill missed jobs.
+Set `SCHEDULER_ENABLED=false` to disable dispatch, inspect `GET /api/v1/jobs`,
+or manually trigger a job with `POST /api/v1/jobs/{job_id}/run`.
+
 Setup:
 
 ```bash

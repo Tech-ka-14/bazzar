@@ -3,6 +3,23 @@
 All notable changes to Bazzar Terminal. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versioning: [SemVer](https://semver.org/).
 
+## [1.12.0] - 2026-10-12
+
+### Added (P10-A — scheduler, roadmap 10.3)
+- FastAPI-lifecycle APScheduler `BackgroundScheduler` with five Asia/Kolkata
+  jobs: daily Kite auth check, weekday EOD equity/index pulls with NSE holiday
+  skips, daily macro/open-data sync and backup, and Sunday data-quality checks.
+- DuckDB-only append-only `scheduled_job_runs` audit (migration 0006), including
+  coalesced latest-occurrence boot catch-up, fresh-install suppression, failed
+  run isolation, and per-job scheduled/manual locking. APScheduler deliberately
+  retains its in-memory jobstore; no SQLAlchemyJobStore/SQLite store is added.
+- Authenticated `GET /api/v1/jobs` status/history and
+  `POST /api/v1/jobs/{job_id}/run` manual triggers (202/404/409), also mounted
+  at the deprecated `/api` alias; scheduling can be disabled with
+  `SCHEDULER_ENABLED=false` without hiding DuckDB history.
+- Offline scheduler/API tests cover registration, a three-day outage, fresh
+  installs, failures, holiday skips, bearer auth, and manual-run conflicts.
+
 ## [1.11.0] - 2026-10-12
 
 ### Added (P9 — scalability path, roadmap 9.1; documentation only, no code changes)

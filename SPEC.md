@@ -118,6 +118,23 @@ interfaces exactly.
   `mospi.py`, `nse_open.py`, plus `sync_all.py` (one-command seed:
   all sources + reconcile; missing keys/offline = clean skips, exit 1 only
   on hard failures).
+- `scheduler.py` — P10-A APScheduler `BackgroundScheduler`, started/stopped
+  with the FastAPI lifecycle (`SCHEDULER_ENABLED=true` by default; forced off
+  in tests). Asia/Kolkata cron jobs: Kite auth check 08:00 daily, EOD equity +
+  index pull 18:30 Mon–Fri (known NSE holidays skipped with an audit note),
+  macro sync 19:00 daily, backup 19:30 daily, data-quality Sunday 20:00. Jobs
+  call the same entry points as their CLIs; exceptions become `failed` audit
+  rows + logs and never terminate dispatch. A non-blocking per-job lock covers
+  scheduled and manual executions. Every job/audit uses its own
+  `get_connection()` and closes it; no DuckDB connection crosses threads.
+  Persistence is deliberately DuckDB-only: APScheduler uses its in-memory
+  jobstore, **not SQLAlchemyJobStore/SQLite**, and append-only
+  `scheduled_job_runs` is the execution history. At boot, each job with prior
+  scheduled history compares its latest `scheduled_for` to its cron and runs
+  only the latest overdue occurrence once (`missed-catchup`); fresh installs
+  and jobs with no scheduled history never catch up. Manual runs have null
+  `scheduled_for` and do not affect catch-up. Ordinary future cron runs resume
+  immediately after the coalesced catch-up.
 - `charts.py` — matplotlib candlestick/line PNG renderers + the cache-first
   chart store (`<data dir>/cache/charts/...` + `manifest.json`, keyed by data
   fingerprint) (P5).
@@ -167,6 +184,12 @@ canonical mount):
   status from `data_quality` (P4-C): latest row per (check_name, target);
   `red` on an unresolved fail younger than 48h, `amber` on any current warn
   or older unresolved fail, else `green`; empty table → green, never 500
+- `GET /api/jobs` → `[{id, name, next_run, last_run: {status, started_at,
+  finished_at, detail}|null}]`; also works with scheduling disabled
+  (`next_run = null`), with `last_run` read from DuckDB
+- `POST /api/jobs/{job_id}/run` → 202 `{status: "triggered", job_id}` and an
+  asynchronous manual run; unknown ids → 404 envelope, a job already running
+  → 409 envelope. Both jobs routes use the standard bearer auth
 - `GET /api/home/indices` → `[{name, symbol, value, change, changePct, asOf}]`
   (value = current/last close, change = pointwise change, changePct = %)
 - `GET /api/indices` → `[{symbol, name, exchange, open, high, low, close,
