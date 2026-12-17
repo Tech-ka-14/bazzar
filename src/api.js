@@ -193,7 +193,7 @@ export function getVar(symbol, method = 'historical', confidence = 0.99) {
 }
 
 // GET /api/v1/analytics/volatility?symbol&model=ewma|garch
-export function getVolatility(symbol, model = 'ewma', confidence = 0.99) {
+export function getVolatility(symbol, model = 'ewma') {
   const query = new URLSearchParams({ symbol, model });
   return apiGet(`/api/v1/analytics/volatility?${query.toString()}`);
 }
