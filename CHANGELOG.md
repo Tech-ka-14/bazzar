@@ -5,6 +5,24 @@ versioning: [SemVer](https://semver.org/).
 
 ## [1.12.0] - 2026-10-12
 
+### Added (P10-C — E2E harness and release wrap, roadmap 10.1)
+- Pinned Playwright runner with two projects sharing one deterministic offline
+  terminal journey: CI-friendly **web** (temporary seeded DuckDB + FastAPI +
+  Vite + Chromium) and full-fidelity **electron** (`_electron.launch` with the
+  real production renderer and authenticated Python sidecar).
+- The journey verifies liveness/readiness, Home/Indices/Benchmarks/Equity,
+  dictionary search, decoded non-empty chart blobs, Kite-not-configured and no
+  console/page errors; Electron additionally fails on any HTTP 401 so the
+  per-launch bearer handshake is exercised rather than mocked.
+- `npm run test:e2e`, `npm run test:e2e:electron`, compile/list support, isolated
+  process/data cleanup, HTML reports and failure traces. A staged Ubuntu
+  `docs/ci/e2e.yml` installs Chromium, runs web mode and uploads diagnostics.
+- Completed the SPEC testing pyramid and README test commands for pytest with
+  branch coverage, vitest, and both E2E modes.
+
+### Changed (P10-C — release)
+- Version bumped to **1.12.0** (`package.json`, `pyproject.toml`).
+
 ### Added (P10-B — fault injection, integration tests and coverage)
 - Offline fault-injection scenarios cover Kite retry exhaustion and mid-fetch
   token expiry, malformed/empty source payloads, DuckDB lock failures, HTTP

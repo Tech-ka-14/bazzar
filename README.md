@@ -164,7 +164,9 @@ backend/               FastAPI sidecar + DuckDB data layer + fetchers + charts
 quant/                 180-module quant analytics library (risk, copulas,
                        timeseries, portfolio, stats, pricing) — pure functions
 archive/               Legacy JSX drafts + Go scraper prototype (reference only)
-tests/                 pytest suite (compile gate, backend smoke tests)
+tests/                 pytest suite (unit, contract, integration, fault injection)
+e2e/                   deterministic offline Playwright journey + fixture seeder
+playwright.config.ts   web (CI) and Electron (full-fidelity local) projects
 build/repository/      Staged repository payload (generated, git-ignored)
 dist/                  Vite production build output
 release/               electron-builder installer output
@@ -188,8 +190,47 @@ pytest --cov=backend --cov=quant --cov-report=term-missing  # branch-aware cover
 Coverage settings live in `pyproject.toml`; integration tests replay sanitized
 recorded responses into temporary DuckDB files and never require credentials.
 
+### End-to-end tests (P10-C)
+
+Install the backend and Node dependencies, then install Playwright's Chromium
+once and run the CI-friendly web journey:
+
+```bash
+pip install -r requirements.txt
+npm install
+npx playwright install chromium
+npm run test:e2e                 # seed DuckDB + start FastAPI/Vite + Chromium
+npm run test:e2e:list            # compile/list without launching services
+```
+
+For the full-fidelity Electron journey (which also verifies the per-launch
+bearer handshake and rejects HTTP 401 responses), use:
+
+```bash
+npm run test:e2e:electron        # builds dist/, launches Electron with args ['.']
+# On a headless Linux host with xvfb installed:
+xvfb-run -a npm run test:e2e:electron
+```
+
+Both modes run the same offline flow against a fresh temporary DuckDB seeded by
+`e2e/seed_fixture.py`: boot/readiness, Home/Indices/Benchmarks/Equity navigation,
+dictionary search, non-empty chart blobs, Kite-not-configured, and zero console
+or page errors. The scheduler and provider credentials are disabled; the host
+keyring is never touched. Web setup starts and stops FastAPI and Vite itself.
+Set `BAZZAR_PYTHON=/path/to/python` if the backend interpreter is not `python3`.
+On Linux, an existing system browser can be selected without a download:
+
+```bash
+PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:e2e
+```
+
+HTML reports and failure traces are written to `playwright-report/` and
+`test-results/` (both gitignored). The staged `docs/ci/e2e.yml` runs web mode on
+Ubuntu and uploads those artifacts; Electron mode is the local release check.
+
 CI runs on every push/PR: Python gate (ruff, mypy, pytest), Node gate
-(eslint, prettier, vitest, vite build), and a gitleaks secret scan.
+(eslint, prettier, vitest, vite build), and a gitleaks secret scan. Once the
+staged workflow is copied, the offline web E2E gate runs as well.
 Dependabot watches pip, npm, and GitHub Actions.
 
 ## Data platform (v1.2.0)

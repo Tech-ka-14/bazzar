@@ -1,4 +1,4 @@
-# Staged CI configuration (P6, roadmap 6.1/6.2)
+# Staged CI configuration
 
 The files in this directory are **staged, not active**. The release
 automation cannot push files under `.github/`, so CI additions live here
@@ -6,8 +6,9 @@ until a maintainer copies them into place (a one-time, one-minute step):
 
 ```bash
 cp docs/ci/security.yml .github/workflows/security.yml
+cp docs/ci/e2e.yml .github/workflows/e2e.yml
 cp docs/ci/dependabot.yml .github/dependabot.yml   # optional, see below
-git add .github && git commit -m "ci: activate security gate + dependabot (P6)"
+git add .github && git commit -m "ci: activate security and E2E gates"
 ```
 
 **What already exists:** `.github/workflows/ci.yml` already runs a gitleaks
@@ -35,3 +36,12 @@ vite/vitest); skip the copy if you prefer the current config.
   `github-actions` ecosystems. Major upgrades of `electron`,
   `electron-builder`, `vite`, and `vitest` are ignored on purpose: they are
   breaking and are handled manually (see `SECURITY.md`).
+
+- **`e2e.yml`** — one Ubuntu web-E2E job on every push to `main` and pull
+  request. It installs Python and Node dependencies, installs Playwright
+  Chromium, runs `npm run test:e2e`, and uploads the HTML report plus failure
+  traces for seven days. The seeded fixture and provider/keyring isolation need
+  no credentials or network access beyond dependency installation. The Electron
+  project is intentionally a local full-fidelity release check; run it under
+  `xvfb-run -a` on headless Linux if desired. Electron binary download is skipped
+  in this web-only job.

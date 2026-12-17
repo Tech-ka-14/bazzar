@@ -160,4 +160,5 @@ v2.0 execution follows `BAZZAR_ROADMAP.md` (P0 repo hygiene + P1 tooling in
 quotes via KiteTicker (3.5) deliberately deferred; P4 gov-data ingestion in
 1.6.0; P5 API hardening in 1.7.0; P6 security pass in 1.8.0; P7 quant engine
 integration in 1.9.0; P8 optimization in 1.10.0 — see docs/PERF.md; P9
-scalability path in 1.11.0 — see docs/SCALING.md).
+scalability path in 1.11.0 — see docs/SCALING.md; P10 scheduler, offline fault
+injection and Playwright E2E harness in 1.12.0).

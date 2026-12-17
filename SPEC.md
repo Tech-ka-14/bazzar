@@ -327,9 +327,29 @@ canonical mount):
 - `.env.example`, `.gitignore` (`data/`, `.env`, chart cache), README update.
 
 ## Testing pyramid
-Unit tests cover pure logic, contract tests pin the API/storage boundaries, and
-recorded-response integration tests exercise real ingestion into temporary
-DuckDB files; end-to-end installer/UI tests are the separate P10-C layer.
+The P10-C pyramid keeps each failure at the cheapest useful layer:
+
+1. **Unit / pure logic** — Python validators, analytics and quant known-answer
+   tests, plus React component/API-client tests (`pytest`, `npm test`). Backend
+   and quant branch coverage is measured with
+   `pytest --cov=backend --cov=quant --cov-report=term-missing`.
+2. **Contract** — response schemas, error envelopes, bearer auth, migrations
+   and DuckDB boundaries (`pytest tests/test_api_contracts.py
+   tests/test_api_auth.py tests/test_migrations.py`).
+3. **Integration / fault injection** — sanitized recorded provider responses
+   exercise the real validation → upsert → checkpoint path in temporary DuckDB
+   files (`pytest tests/test_integration_ingestion.py
+   tests/test_fault_injection.py`); malformed data, lock failures and auth
+   expiry remain offline and deterministic.
+4. **E2E** — `npm run test:e2e` drives Chromium through Vite + the real FastAPI
+   sidecar; `npm run test:e2e:electron` builds `dist/` and launches the real
+   Electron shell with `_electron.launch({ args: ['.'] })`. Both use the checked-
+   in deterministic seeder, a temporary `BAZZAR_DATA_DIR`,
+   `SCHEDULER_ENABLED=0`, no Kite configuration/network, and assert readiness,
+   navigation, search, chart blobs, not-configured status and a clean console.
+   Electron additionally rejects any HTTP 401, proving the bearer handshake.
+   Run `npx playwright install chromium` once; web mode is the CI gate and
+   Electron is the full-fidelity local release gate.
 
 ## Verification
 - `python3 -m backend.db` bootstrap smoke test creates the DB from config.
