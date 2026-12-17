@@ -178,6 +178,31 @@ class JobTriggeredResponse(BaseModel):
     job_id: str
 
 
+# --- P11-A system observability (roadmap 11.3) -------------------------------
+
+
+class DataFreshness(BaseModel):
+    table: str
+    latest_date: dt.date | None = None
+    latest_period: str | None = None
+    rows: int
+
+
+class ProviderStatus(BaseModel):
+    name: str
+    kite: KiteAuthStatus
+
+
+class SystemStatusResponse(BaseModel):
+    db_size_bytes: int
+    db_path_redacted: str
+    jobs: list[JobInfo]
+    data_freshness: list[DataFreshness]
+    provider: ProviderStatus
+    scheduler_enabled: bool
+    asOf: dt.datetime
+
+
 # --- P7-C analytics (roadmap 7.3) --------------------------------------------
 
 

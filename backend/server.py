@@ -35,7 +35,7 @@ from fastapi import APIRouter, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -51,6 +51,7 @@ from .middleware import (
 )
 from .scheduler import JobAlreadyRunningError, SchedulerService, UnknownJobError
 from .settings import get_settings
+from .system import diagnostics_archive, iter_archive, system_status
 
 VERSION = "1.7.0"
 
@@ -483,6 +484,7 @@ def home_indices() -> list[dict[str, Any]]:
                 {
                     "name": entry["name"],
                     "symbol": entry["symbol"],
+                    "exchange": entry["exchange"],
                     "value": quote.get("value"),
                     "change": quote.get("change"),
                     "changePct": quote.get("changePct"),
@@ -562,12 +564,12 @@ async def index_chart(symbol: str) -> FileResponse:
     return FileResponse(str(out), media_type="image/png")
 
 
-def _stock_chart_data(symbol: str, exchange: str | None) -> list[dict[str, Any]]:
+def _stock_chart_data(symbol: str, exchange: str) -> tuple[str, list[dict[str, Any]]]:
     with db() as con:
         bars = _stock_bars(con, symbol, exchange)
         if not bars:
             bars = _stock_bars(con, symbol, None)
-    return bars
+    return symbol, bars
 
 
 @router.get("/stocks/{symbol}/chart.png")
@@ -618,7 +620,7 @@ def search(
         if query in s or query in n:
             return 1
         tokens = re.split(r"[^a-z0-9]+", n)
-        if any(t.startswith(query) for t in tokens if t):
+        if any(t.startswith(query) for t in tokens):
             return 2
         return None
 
@@ -777,6 +779,34 @@ def run_job(job_id: str) -> dict[str, str]:
     except JobAlreadyRunningError as exc:
         raise HTTPException(status_code=409, detail=f"job '{job_id}' is already running") from exc
     return {"status": "triggered", "job_id": job_id}
+
+
+@router.get("/system/status", response_model=schemas.SystemStatusResponse)
+def system_status_route() -> dict[str, Any]:
+    """Local DB, scheduler, freshness and non-secret provider status."""
+    return system_status(_job_scheduler())
+
+
+@router.get("/system/diagnostics")
+def system_diagnostics() -> StreamingResponse:
+    """Download a redacted support bundle, including bounded rotated log tails."""
+    status = system_status(_job_scheduler())
+    try:
+        readiness: dict[str, Any] = health_ready()
+    except HTTPException as exc:
+        readiness = {"status": "not_ready", "detail": exc.detail}
+    health_payload = {
+        "liveness": health(),
+        "readiness": readiness,
+        "data": health_data(),
+    }
+    payload = diagnostics_archive(status=status, health=health_payload)
+    stamp = dt.datetime.now(dt.UTC).strftime("%Y%m%dT%H%M%SZ")
+    return StreamingResponse(
+        iter_archive(payload),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="bazzar-diagnostics-{stamp}.zip"'},
+    )
 
 
 # Current versioned mount + one-release backward-compat alias (P5, roadmap
