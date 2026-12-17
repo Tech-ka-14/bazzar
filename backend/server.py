@@ -484,7 +484,6 @@ def home_indices() -> list[dict[str, Any]]:
                 {
                     "name": entry["name"],
                     "symbol": entry["symbol"],
-                    "exchange": entry["exchange"],
                     "value": quote.get("value"),
                     "change": quote.get("change"),
                     "changePct": quote.get("changePct"),
@@ -564,12 +563,12 @@ async def index_chart(symbol: str) -> FileResponse:
     return FileResponse(str(out), media_type="image/png")
 
 
-def _stock_chart_data(symbol: str, exchange: str) -> tuple[str, list[dict[str, Any]]]:
+def _stock_chart_data(symbol: str, exchange: str | None) -> list[dict[str, Any]]:
     with db() as con:
         bars = _stock_bars(con, symbol, exchange)
         if not bars:
             bars = _stock_bars(con, symbol, None)
-    return symbol, bars
+    return bars
 
 
 @router.get("/stocks/{symbol}/chart.png")
@@ -620,7 +619,7 @@ def search(
         if query in s or query in n:
             return 1
         tokens = re.split(r"[^a-z0-9]+", n)
-        if any(t.startswith(query) for t in tokens):
+        if any(t.startswith(query) for t in tokens if t):
             return 2
         return None
 
