@@ -1,6 +1,6 @@
 """Structured logging for the Bazzar backend (structlog).
 
-JSON-lines to a rotating file under ``<data_dir>/logs/app.log`` plus a
+JSON-lines to a rotating file under ``<data_dir>/logs/bazzar.log`` plus a
 human-readable console stream. Call ``configure_logging()`` once at process
 start (server, fetchers, CLI jobs), then ``get_logger(__name__)`` anywhere.
 """
@@ -9,11 +9,54 @@ from __future__ import annotations
 
 import logging
 import logging.handlers
+import re
 from pathlib import Path
 
 import structlog
 
 _configured = False
+
+# Defence in depth: application loggers normally emit non-secret fields, but
+# exception text and third-party messages can still contain credentials. Keep
+# the same scrubber available to diagnostics exports.
+_SECRET_KEY = (
+    r"authorization|access[_ -]?token|request[_ -]?token|api[_ -]?secret|"
+    r"broker[_ -]?api[_ -]?secret|bazzar[_ -]?api[_ -]?token"
+)
+_SECRET_PATTERNS = (
+    re.compile(
+        rf"(?i)((?:{_SECRET_KEY})(?:\\\\?[\"'])?\s*[:=]\s*"
+        r"(?:\\\\?[\"'])?(?:bearer\s+)?)"
+        r"[^\s,;\\\\\"'}&]+"
+    ),
+)
+
+
+def redact_text(value: str, secrets: tuple[str, ...] = ()) -> str:
+    """Redact common credential assignments and any supplied exact secrets."""
+    redacted = value
+    for secret in secrets:
+        if secret:
+            redacted = redacted.replace(secret, "[REDACTED]")
+    for pattern in _SECRET_PATTERNS:
+        redacted = pattern.sub(r"\1[REDACTED]", redacted)
+    return redacted
+
+
+class RedactingFormatter(logging.Formatter):
+    """Also scrub exception tracebacks appended after the log message."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        return redact_text(super().format(record))
+
+
+class RedactionFilter(logging.Filter):
+    """Scrub credentials from both structured and third-party log records."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.msg = redact_text(record.getMessage())
+        record.args = ()
+        return True
 
 
 def configure_logging(log_dir: Path | None = None, level: str = "INFO") -> None:
@@ -32,12 +75,14 @@ def configure_logging(log_dir: Path | None = None, level: str = "INFO") -> None:
     numeric_level = getattr(logging, level.upper(), logging.INFO)
 
     file_handler = logging.handlers.RotatingFileHandler(
-        log_dir / "app.log", maxBytes=5_000_000, backupCount=5, encoding="utf-8"
+        log_dir / "bazzar.log", maxBytes=5_000_000, backupCount=5, encoding="utf-8"
     )
-    file_handler.setFormatter(logging.Formatter("%(message)s"))
+    file_handler.setFormatter(RedactingFormatter("%(message)s"))
+    file_handler.addFilter(RedactionFilter())
 
     console = logging.StreamHandler()
-    console.setFormatter(logging.Formatter("%(message)s"))
+    console.setFormatter(RedactingFormatter("%(message)s"))
+    console.addFilter(RedactionFilter())
 
     root = logging.getLogger()
     root.setLevel(numeric_level)
