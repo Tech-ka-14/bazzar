@@ -181,7 +181,12 @@ CHANGELOG.md           Release history
 ```bash
 make setup     # pip install -r requirements-dev.txt && npm install && pre-commit install
 make check     # ruff + mypy + pytest + eslint + prettier + vitest + build (= CI)
+pytest         # offline Python unit, contract, fault-injection and integration tests
+pytest --cov=backend --cov=quant --cov-report=term-missing  # branch-aware coverage
 ```
+
+Coverage settings live in `pyproject.toml`; integration tests replay sanitized
+recorded responses into temporary DuckDB files and never require credentials.
 
 CI runs on every push/PR: Python gate (ruff, mypy, pytest), Node gate
 (eslint, prettier, vitest, vite build), and a gitleaks secret scan.

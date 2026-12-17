@@ -310,13 +310,12 @@ canonical mount):
   own payload; states are loading → data → explicit empty states (422 →
   "Not enough history ({n_obs} obs, need {minimum})", 404 → "Symbol not
   synced") — never placeholder numbers.
-- `Home.jsx` portfolio risk card — `src/components/PortfolioRiskCard.jsx`:
-  a few symbol + weight-percent inputs (live sum-to-100 check, matching the
-  API's sum-to-1 weight rule), POSTs to `/api/v1/analytics/portfolio/risk`,
-  and renders VaR/ES, portfolio volatility, undiversified VaR,
-  Sharpe/Sortino and the per-symbol Euler component-VaR split as simple
-  theme bars, with the `asOf`/`n_obs` stamp and the same explicit
-  empty/error states.
+- `Home.jsx` portfolio risk card — a few symbol + weight-percent inputs
+  (live sum-to-100 check, matching the API's sum-to-1 weight rule), POSTs to
+  `/api/v1/analytics/portfolio/risk`, and renders VaR/ES, portfolio
+  volatility, undiversified VaR, annualized Sharpe/Sortino and the
+  per-symbol Euler component-VaR split as simple theme bars, with the
+  `asOf`/`n_obs` stamp and the same explicit empty/error states.
 - UI/UX: keep the existing black/gold theme (`src/theme.js`).
 
 ## Electron / config glue (main agent)
@@ -325,6 +324,11 @@ canonical mount):
 - `index.html` CSP gains `connect-src 'self' http://127.0.0.1:8787` and
   `img-src 'self' data: http://127.0.0.1:8787`.
 - `.env.example`, `.gitignore` (`data/`, `.env`, chart cache), README update.
+
+## Testing pyramid
+Unit tests cover pure logic, contract tests pin the API/storage boundaries, and
+recorded-response integration tests exercise real ingestion into temporary
+DuckDB files; end-to-end installer/UI tests are the separate P10-C layer.
 
 ## Verification
 - `python3 -m backend.db` bootstrap smoke test creates the DB from config.
