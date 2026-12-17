@@ -1,40 +1,77 @@
 # Bazzar Terminal
 
-Windows desktop installer for the Bazzar financial-terminal UI, built with
-Electron + Vite + React + Tailwind CSS.
+Windows desktop financial terminal built with Electron + Vite + React +
+Tailwind CSS, a local FastAPI/DuckDB backend, and a 187-module Python quant
+library.
 
-The installer ships two things:
+The installer ships:
 
-1. **Bazzar Terminal** — an Electron desktop app (`dist/` renderer +
-   `electron/` shell) with a login screen, navigation (Home, Equity,
-   Commodities, Currency, Market Analysis, International Markets, Scraper,
-   System), interactive charts, a scraper test-bench, local diagnostics, and an
-   update-notification banner.
-2. **Repository payload** — the complete original repository source
-   (180 Python quant modules, Go/Fyne scraper prototypes, JSX sources,
-   `SPEC.md`, `requirements.txt`, `go.mod`) installed under
-   `resources/repository/` for audit/development use. The Python and Go
-   sources are shipped as source only; nothing is executed or packaged as
-   binaries.
+1. **Bazzar Terminal** — the Electron shell and production `dist/` renderer,
+   with market views, interactive charts, a scraper test-bench, System status
+   and diagnostics, and update notifications.
+2. **Runtime payload** — `backend/`, `quant/`, Electron manifests, the built
+   renderer, Python requirements and configuration templates under
+   `resources/repository/`. Tests, docs, caches, local data, logs and credentials
+   are excluded. The backend runs from this payload; legacy archives do not.
 
 ## Prerequisites
 
 - Node.js 20+ and npm
-- Windows (or a machine with wine/makensis) for producing the NSIS installer
+- Python 3.11+ with a working OS keyring (the installer does **not** embed a
+  Python runtime). Set `BAZZAR_PYTHON` if the interpreter is not `python` /
+  `python3`.
+- NSIS (`makensis`) to produce the installer (Windows recommended); the unpacked
+  Windows app can be cross-built on Linux, and the custom NSIS step also supports
+  a Linux makensis binary.
 
-## Install dependencies
+## Quickstart — Kite Connect
 
-```bash
-npm install   # or: npm ci
-```
+1. Create a Kite Connect app and obtain its API key/secret at
+   <https://developers.kite.trade>.
+2. Install dependencies and create the local, gitignored configuration:
 
-## Develop
+   ```bash
+   python -m venv .venv
+   . .venv/bin/activate                 # Windows: .venv\Scripts\activate
+   pip install -r requirements.txt
+   npm install
+   cp .env.example .env                 # Windows: copy .env.example .env
+   ```
 
-```bash
-npm run dev                                  # Vite dev server (browser mode)
-# in another terminal, with the dev server running:
-VITE_DEV_SERVER_URL=http://localhost:5173 npm start
-```
+3. In `.env`, set `KITE_API_KEY=<your-api-key>` and
+   `MARKET_DATA_PROVIDER=kite`. Never put the API secret or access token in
+   `.env`. Store the secret once in the OS keyring (the prompt hides input):
+
+   ```bash
+   python -m backend.kite_auth set-secret
+   ```
+
+4. Launch the app. For development, start Vite and then Electron in a second
+   terminal; Electron starts the authenticated Python sidecar automatically:
+
+   ```bash
+   npm run dev
+   # second terminal:
+   VITE_DEV_SERVER_URL=http://localhost:5173 npm start
+   ```
+
+   Click **Connect Kite** in the topbar, complete the Zerodha login, and return
+   to the app. Kite access tokens expire daily, so reconnect each trading day.
+5. Seed the instrument master and perform the initial checkpointed daily-bar
+   backfill, index sync, and macro/open-data sync:
+
+   ```bash
+   python -m backend.sync_instruments --provider kite
+   python -m backend.fetch_daily --provider kite       # initial 10-year backfill
+   python -m backend.fetch_indices --provider kite
+   python -m backend.sources.sync_all                  # macro + open data + quality checks
+   ```
+
+   `fetch_daily` defaults to the last ten years and resumes from its checkpoint
+   after interruption. While the app/API sidecar remains running, the scheduled
+   jobs take over EOD bars, macro sync, backups and reconciliation. See
+   [docs/RUNBOOKS.md](docs/RUNBOOKS.md) for authentication, stale-data,
+   scheduler, backup/restore and diagnostics procedures.
 
 ## Build the renderer
 
@@ -68,8 +105,12 @@ Installer behavior:
 - User can choose the installation directory (`oneClick: false`,
   `allowToChangeInstallationDirectory: true`)
 - Creates desktop and Start Menu shortcuts ("Bazzar Terminal")
-- Installs the repository payload to `resources/repository/`
-- No network access is required after installation to launch the shell
+- Installs the verified runtime payload to `resources/repository/`
+- Uses the system Python selected by `BAZZAR_PYTHON`; install
+  `resources/repository/requirements.txt` into that interpreter before using
+  backend features (Python itself is not bundled)
+- No network access is required after installation to launch the shell; Kite and
+  open-data synchronization naturally require network access
 
 ## Security model
 
@@ -123,9 +164,9 @@ keyring/database exports.
 The **Scraper** tab is a safe test-bench for product testing. All scraping,
 parsing, CSV writing, and analysis run in the Electron **main process**
 (`electron/main.cjs`); the renderer only calls the narrow IPC API listed
-above. The original Go/Fyne scraper in the repository payload remains
-source-only and is **not** a runtime dependency (its `main.go` still points at
-a placeholder URL).
+above. The legacy Go/Fyne scraper under `archive/` remains source-only, is not
+included in the runtime payload, and is **not** a runtime dependency (its
+`main.go` still points at a placeholder URL).
 
 Modes:
 
@@ -159,10 +200,10 @@ This is a notification mechanism, **not** a full auto-updater.
   app version (`app.getVersion()`) against the manifest's `latestVersion`.
   When `enabled` is true and `latestVersion` is at least the running version,
   the renderer shows a dismissible banner with the message and releases URL.
-- Version 1.1.0 ships with the notification toggled **on**
-  (`latestVersion: 1.1.0`, `enabled: true`), so installed 1.1.0 instances
-  display the banner immediately. To notify about a future release, bump
-  `latestVersion` to a version newer than the installed app.
+- The staged `docs/ci/release.yml` updates `latestVersion`, the release message,
+  and the ISO `publishedAt` timestamp after each successful tagged installer
+  upload, then commits that manifest to `main`. A release only notifies older
+  installations when its `latestVersion` is newer than the running app.
 - An optional remote manifest URL can be supplied via the
   `BAZZAR_UPDATE_MANIFEST_URL` environment variable; if the remote fetch
   fails, the packaged manifest is used as a fallback.
@@ -175,10 +216,11 @@ electron/preload.cjs   Context-isolated preload (window.bazzar)
 electron/update-manifest.json  Packaged update-notification manifest
 installer/icon.base64    Text-encoded app icon (decoded to build/icon.ico)
 scripts/prepare-icon.cjs Decodes the app icon before packaging
-scripts/prepare-payload.cjs  Stages the repository payload into build/repository
+scripts/prepare-payload.cjs  Deterministically stages the allowlisted runtime payload
+scripts/verify-payload.cjs   Verifies exact payload files and byte-for-byte copies
 src/                   React app (theme, components, API client)
 backend/               FastAPI sidecar + DuckDB data layer + fetchers + charts
-quant/                 180-module quant analytics library (risk, copulas,
+quant/                 187-module quant analytics library (risk, copulas,
                        timeseries, portfolio, stats, pricing) — pure functions
 archive/               Legacy JSX drafts + Go scraper prototype (reference only)
 tests/                 pytest suite (unit, contract, integration, fault injection)
@@ -192,16 +234,23 @@ requirements-dev.txt   Python dev tooling (pytest, ruff, mypy, pre-commit)
 pyproject.toml         Python project + ruff/mypy/pytest configuration
 SPEC.md                Product/installer/data-platform specification
 ARCHITECTURE.md        System architecture and hard rules
+docs/RUNBOOKS.md        Operator troubleshooting and recovery procedures
 CHANGELOG.md           Release history
 ```
 
-## Quality gates (since 1.3.0)
+## Testing and quality gates
 
 ```bash
 make setup     # pip install -r requirements-dev.txt && npm install && pre-commit install
 make check     # ruff + mypy + pytest + eslint + prettier + vitest + build (= CI)
+
 pytest         # offline Python unit, contract, fault-injection and integration tests
 pytest --cov=backend --cov=quant --cov-report=term-missing  # branch-aware coverage
+npm run lint
+npm test       # Vitest renderer + Electron validation tests
+npm run build
+npm run test:e2e                 # web: seeded DuckDB + FastAPI + Vite + Chromium
+npm run test:e2e:electron        # production renderer + Electron + authenticated sidecar
 ```
 
 Coverage settings live in `pyproject.toml`; integration tests replay sanitized
@@ -305,17 +354,6 @@ latest missed occurrence, while a fresh install does not backfill missed jobs.
 Set `SCHEDULER_ENABLED=false` to disable dispatch, inspect `GET /api/v1/jobs`,
 or manually trigger a job with `POST /api/v1/jobs/{job_id}/run`.
 
-Setup:
-
-```bash
-python -m venv .venv && . .venv/bin/activate   # or .venv\Scripts\activate on Windows
-pip install -r requirements.txt
-cp .env.example .env                            # set KITE_API_KEY (or OpenAlgo credentials)
-python -m backend.kite_auth set-secret          # store KITE_API_SECRET in the OS keyring
-python -m backend.db                            # create the DuckDB database
-python -m backend.sync_instruments --provider kite   # instrument master (tokens)
-python -m backend.fetch_daily --provider kite   # backfill equities (daily, checkpointed)
-python -m backend.fetch_indices --provider kite # sync index data (daily)
-python -m backend.server                        # serve the local API + charts
-npm run dev                                     # renderer (browser mode)
-```
+For installation, Kite authentication and the initial manual sync commands, see
+[Quickstart — Kite Connect](#quickstart--kite-connect). To run only the API in
+development, use `python -m backend.server` (default `127.0.0.1:8787`).
