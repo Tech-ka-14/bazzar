@@ -271,12 +271,15 @@ class MospiSource:
         if not self.api_key:
             raise SourceError("OGD_API_KEY not set — cannot fetch OGD resources")
         resp = self._get(resource_id)
-        return parse_ogd_records(
+        observations = parse_ogd_records(
             self._decode_payload(resp),
             value_field=entry["value_field"],
             period_field=entry["period_field"],
             period_format=entry["period_format"],
         )
+        if not observations:
+            raise SourceError(f"series '{local_key}' returned no valid OGD records")
+        return observations
 
 
 def sync(con, source: MospiSource | None = None) -> dict[str, Any]:

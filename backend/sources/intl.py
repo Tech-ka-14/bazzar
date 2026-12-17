@@ -198,11 +198,14 @@ class IntlSource:
         url = cfg["base_url_template"].format(year=year)
         resp = self._get(url)
         text = resp.text if hasattr(resp, "text") else resp.content.decode("utf-8-sig")
-        return parse_treasury_csv(
+        observations = parse_treasury_csv(
             text,
             yield_columns=tuple(cfg.get("yield_columns", US_10Y_COLUMNS)),
             date_column=cfg.get("date_column", "Date"),
         )
+        if not observations:
+            raise SourceError(f"Treasury response for {year} contained no valid observations")
+        return observations
 
     def fetch_fed_funds(self, api_key: str) -> list[dict[str, Any]]:
         """Monthly effective federal funds rate from FRED (date = 1st of month)."""
@@ -221,7 +224,10 @@ class IntlSource:
             raise SourceError(f"FRED response is not JSON: {exc}") from exc
         if isinstance(payload, dict) and payload.get("error_message"):
             raise SourceError(f"FRED API error: {payload['error_message']}")
-        return parse_fred_observations(payload)
+        observations = parse_fred_observations(payload)
+        if not observations:
+            raise SourceError("FRED response contained no valid observations")
+        return observations
 
 
 def sync(con, source: IntlSource | None = None, *, year: int | None = None) -> dict[str, Any]:
