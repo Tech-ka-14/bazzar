@@ -5,6 +5,25 @@ versioning: [SemVer](https://semver.org/).
 
 ## [1.12.0] - 2026-10-12
 
+### Added (P10-B — fault injection, integration tests and coverage)
+- Offline fault-injection scenarios cover Kite retry exhaustion and mid-fetch
+  token expiry, malformed/empty source payloads, DuckDB lock failures, HTTP
+  error envelopes, scheduler survival, audit status and checkpoint semantics.
+- Sanitized recorded Kite history and zipped NSE bhavcopy responses now drive
+  the real provider → validation → DuckDB upsert → checkpoint pipeline, including
+  idempotent replay and quarantine of a deliberately corrupt OHLC row.
+- Branch-aware `pytest-cov` configuration and a documented backend + quant
+  coverage command make coverage measurable without excluding difficult modules.
+
+### Changed (P10-B — failure reporting)
+- Exhausted retryable Kite SDK failures now surface as `ProviderError` (with the
+  original exception chained) instead of leaking SDK-specific exception types.
+- MoSPI/OGD, Treasury and FRED responses with no valid observations are explicit
+  partial-sync errors; empty or malformed payloads never become fabricated zeros.
+- Ordinary per-symbol market-data failures retain the deliberate P3/P8 policy:
+  skip + advance checkpoint + partial audit, so one bad symbol cannot wedge the
+  universe. Authentication failures still abort at the last good prefix.
+
 ### Added (P10-A — scheduler, roadmap 10.3)
 - FastAPI-lifecycle APScheduler `BackgroundScheduler` with five Asia/Kolkata
   jobs: daily Kite auth check, weekday EOD equity/index pulls with NSE holiday
